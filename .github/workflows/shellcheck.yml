@@ -1,0 +1,33 @@
+name: ShellCheck
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Bash syntax
+        run: |
+          for f in *.sh; do
+            echo "Checking $f"
+            bash -n "$f" || exit 1
+          done
+      - name: Install ShellCheck if missing
+        run: |
+          if ! command -v shellcheck >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+          shellcheck --version
+      - name: Static analysis
+        run: shellcheck --format=gcc *.sh
