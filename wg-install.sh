@@ -1,9 +1,9 @@
 #!/bin/bash
-# Minimal WireGuard IPv4 gateway for Ubuntu, KVM.
+# Minimal WireGuard IPv4 gateway for Ubuntu/Debian with kernel WireGuard.
 # Run as root only after reviewing the source and firewall rules.
 set -euo pipefail
 
-WAN="net0"
+WAN=""
 VPN="wg0"
 PORT="51820"
 SUBNET="10.77.0.0/24"
@@ -19,6 +19,13 @@ if [[ -e "$CONF" || -e "$SYSCTL" ]]; then
     echo "Configuration already exists; refusing to overwrite." >&2
     exit 1
 fi
+# Ask the local routing table; no network request is made.
+WAN=$(ip -4 route get 1.1.1.1 | awk 'NR==1 {for(i=1;i<NF;i++) if($i=="dev") {print $(i+1); break}}')
+if [[ ! $WAN =~ ^[a-zA-Z0-9_.-]{1,15}$ || $WAN == "$VPN" || $WAN == lo ]]; then
+    echo "Could not safely detect the WAN interface." >&2
+    exit 1
+fi
+echo "Detected WAN interface: $WAN"
 if ! ip link show "$WAN" >/dev/null 2>&1; then
     echo "Network interface not found: $WAN" >&2
     exit 1
